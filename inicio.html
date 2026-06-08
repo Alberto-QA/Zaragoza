@@ -14,11 +14,72 @@
             background: #0a0a00;
         }
 
-        canvas#shader {
+        .bg {
             position: fixed;
             top: 0; left: 0;
             width: 100%; height: 100%;
             z-index: 0;
+            background: #000;
+            overflow: hidden;
+        }
+
+        .blob {
+            position: absolute;
+            border-radius: 50%;
+            filter: blur(70px);
+            opacity: 0.75;
+            will-change: transform;
+        }
+        .b1 {
+            width: 320px; height: 320px;
+            background: radial-gradient(circle, #ffe000 0%, #ff9900 60%, transparent 100%);
+            top: -80px; left: -60px;
+            animation: move1 9s ease-in-out infinite alternate;
+        }
+        .b2 {
+            width: 260px; height: 260px;
+            background: radial-gradient(circle, #fff176 0%, #ffd600 70%, transparent 100%);
+            bottom: 10%; right: -40px;
+            animation: move2 11s ease-in-out infinite alternate;
+        }
+        .b3 {
+            width: 200px; height: 200px;
+            background: radial-gradient(circle, #ffe600 0%, #b8860b 70%, transparent 100%);
+            top: 40%; left: 20%;
+            animation: move3 7s ease-in-out infinite alternate;
+        }
+        .b4 {
+            width: 180px; height: 180px;
+            background: radial-gradient(circle, #ffee58 0%, #f9a825 70%, transparent 100%);
+            bottom: 20%; left: -30px;
+            animation: move4 13s ease-in-out infinite alternate;
+        }
+        .b5 {
+            width: 150px; height: 150px;
+            background: radial-gradient(circle, #fff9c4 0%, #fdd835 70%, transparent 100%);
+            top: 60%; right: 10%;
+            animation: move5 8s ease-in-out infinite alternate;
+        }
+
+        @keyframes move1 {
+            0%   { transform: translate(0,0) scale(1); }
+            100% { transform: translate(120px, 160px) scale(1.3); }
+        }
+        @keyframes move2 {
+            0%   { transform: translate(0,0) scale(1); }
+            100% { transform: translate(-100px, -140px) scale(1.2); }
+        }
+        @keyframes move3 {
+            0%   { transform: translate(0,0) scale(1); }
+            100% { transform: translate(80px, -100px) scale(1.4); }
+        }
+        @keyframes move4 {
+            0%   { transform: translate(0,0) scale(1); }
+            100% { transform: translate(140px, -80px) scale(1.25); }
+        }
+        @keyframes move5 {
+            0%   { transform: translate(0,0) scale(1); }
+            100% { transform: translate(-90px, 110px) scale(1.35); }
         }
 
         .container {
@@ -92,7 +153,13 @@
     </style>
 </head>
 <body>
-    <canvas id="shader"></canvas>
+    <div class="bg">
+        <div class="blob b1"></div>
+        <div class="blob b2"></div>
+        <div class="blob b3"></div>
+        <div class="blob b4"></div>
+        <div class="blob b5"></div>
+    </div>
 
     <div class="container">
         <h1>Zaragoza</h1>
@@ -125,115 +192,5 @@
         </a>
     </div>
 
-    <script>
-        const canvas = document.getElementById('shader');
-        const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
-
-        if (!gl) {
-            document.body.style.background = 'linear-gradient(135deg,#111100,#3a3200)';
-        } else {
-            const vs = `
-                attribute vec2 p;
-                void main(){ gl_Position=vec4(p,0,1); }
-            `;
-            const fs = `
-                precision mediump float;
-                uniform float t;
-                uniform vec2 res;
-
-                float hash(vec2 p){
-                    return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);
-                }
-                float noise(vec2 p){
-                    vec2 i=floor(p), f=fract(p);
-                    vec2 u=f*f*(3.0-2.0*f);
-                    return mix(
-                        mix(hash(i),         hash(i+vec2(1,0)), u.x),
-                        mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),
-                        u.y);
-                }
-                float fbm(vec2 p){
-                    float v=0.0, a=0.5;
-                    mat2 m=mat2(0.8,0.6,-0.6,0.8);
-                    for(int i=0;i<5;i++){
-                        v+=a*noise(p);
-                        p=m*p*2.1+vec2(3.7,8.2);
-                        a*=0.5;
-                    }
-                    return v;
-                }
-
-                void main(){
-                    vec2 uv=gl_FragCoord.xy/res;
-                    float spd=t*0.11;
-
-                    vec2 q=vec2(
-                        fbm(uv+vec2(spd*0.3, 0.0)),
-                        fbm(uv+vec2(5.2,     1.3+spd*0.2))
-                    );
-                    vec2 r=vec2(
-                        fbm(uv+4.0*q+vec2(1.7+spd*0.5, 9.2)),
-                        fbm(uv+4.0*q+vec2(8.3+spd*0.4, 2.8+spd*0.6))
-                    );
-                    float f=fbm(uv+4.5*r+vec2(spd*0.15));
-
-                    // Black / yellow nebula palette
-                    vec3 col=mix(
-                        vec3(0.00,0.00,0.00),  // pure black
-                        vec3(1.00,0.92,0.00),  // bright yellow
-                        clamp(f*f*4.0,0.0,1.0)
-                    );
-                    col=mix(col, vec3(0.18,0.16,0.00), clamp(length(q),0.0,1.0));
-                    col=mix(col, vec3(1.00,1.00,0.30), clamp(r.x*r.x,0.0,1.0));
-
-                    // Vignette
-                    float vig=1.0-0.35*pow(length((uv-0.5)*2.0),2.0);
-                    col*=vig;
-
-                    gl_FragColor=vec4(col,1.0);
-                }
-            `;
-
-            function mkShader(type, src){
-                const s=gl.createShader(type);
-                gl.shaderSource(s,src);
-                gl.compileShader(s);
-                return s;
-            }
-            const prog=gl.createProgram();
-            gl.attachShader(prog,mkShader(gl.VERTEX_SHADER,vs));
-            gl.attachShader(prog,mkShader(gl.FRAGMENT_SHADER,fs));
-            gl.linkProgram(prog);
-            gl.useProgram(prog);
-
-            const buf=gl.createBuffer();
-            gl.bindBuffer(gl.ARRAY_BUFFER,buf);
-            gl.bufferData(gl.ARRAY_BUFFER,
-                new Float32Array([-1,-1,1,-1,-1,1,1,-1,1,1,-1,1]),
-                gl.STATIC_DRAW);
-            const loc=gl.getAttribLocation(prog,'p');
-            gl.enableVertexAttribArray(loc);
-            gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-
-            const tLoc=gl.getUniformLocation(prog,'t');
-            const rLoc=gl.getUniformLocation(prog,'res');
-
-            function resize(){
-                canvas.width=window.innerWidth;
-                canvas.height=window.innerHeight;
-                gl.viewport(0,0,canvas.width,canvas.height);
-            }
-            resize();
-            window.addEventListener('resize',resize);
-
-            function frame(ms){
-                gl.uniform1f(tLoc,ms*0.001);
-                gl.uniform2f(rLoc,canvas.width,canvas.height);
-                gl.drawArrays(gl.TRIANGLES,0,6);
-                requestAnimationFrame(frame);
-            }
-            requestAnimationFrame(frame);
-        }
-    </script>
 </body>
 </html>
